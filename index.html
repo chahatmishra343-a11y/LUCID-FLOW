@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LUCID-FLOW | Interactive Audio-Reactive Art</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000;
+      overflow: hidden;
+      font-family: sans-serif;
+    }
+    
+    canvas {
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    
+    #flashOverlay {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      background: white;
+      opacity: 0;
+      pointer-events: none; 
+      transition: opacity 0.5s ease-out; 
+      z-index: 10;
+    }
+
+    /* THE MAGIC FLOATING DOT */
+    #magicDot {
+      position: absolute;
+      bottom: 40px;
+      right: 40px;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 50%;
+      box-shadow: 0 0 15px rgba(255, 255, 255, 0.8), 0 0 30px rgba(255, 255, 255, 0.5);
+      cursor: pointer;
+      z-index: 100;
+      animation: float 3s ease-in-out infinite;
+      transition: all 0.3s ease;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-15px); }
+    }
+  </style>
+</head>
+<body>
+  
+  <canvas id="fluidCanvas"></canvas>
+  <div id="flashOverlay"></div>
+  <div id="magicDot" title="Activate Magic"></div>
+  
+  <audio id="ambientMusic" crossorigin="anonymous" loop>
+    <source src="https://cdn.pixabay.com/audio/2022/05/16/audio_03d9692482.mp3" type="audio/mpeg">
+  </audio>
+
+  <script type="module">
+    import('https://esm.run/webgl-fluid-enhanced@0.6.1').then((module) => {
+      const webGLFluidEnhanced = module.default;
+      const canvas = document.getElementById('fluidCanvas');
+      const flashOverlay = document.getElementById('flashOverlay');
+      
+      // Start the fluid simulation
+      webGLFluidEnhanced.simulation(canvas, {
+        SIM_RESOLUTION: 256,
+        DYE_RESOLUTION: 1024,
+        DENSITY_DISSIPATION: 0.98,
+        VELOCITY_DISSIPATION: 0.99,
+        PRESSURE: 0.8,
+        PRESSURE_ITERATIONS: 20,
+        CURL: 30, 
+        SPLAT_RADIUS: 0.25, 
+        COLORFUL: true, 
+        BLOOM: true,
+        BLOOM_ITERATIONS: 8,
+        BLOOM_RESOLUTION: 256,
+        BLOOM_INTENSITY: 1.5, 
+        BLOOM_THRESHOLD: 0.4,
+        SUNRAYS: true,
+        SUNRAYS_WEIGHT: 1.5
+      });
+
+      // --- 🌟 THE MAGIC AUDIO-REACTIVE DOT 🌟 ---
+      const magicDot = document.getElementById('magicDot');
+      const ambientMusic = document.getElementById('ambientMusic');
+      let audioCtx, analyser, dataArray;
+      let isPlaying = false;
+      let lastBeatTime = 0;
+
+      magicDot.addEventListener('click', () => {
+        if (!isPlaying) {
+          // Build the digital brain on first click
+          if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const source = audioCtx.createMediaElementSource(ambientMusic);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 256; 
+            source.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            dataArray = new Uint8Array(analyser.frequencyBinCount);
+            analyzeAudio(); // Start listening to the beat
+          }
+          
+          if(audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+
+          ambientMusic.volume = 1.0;
+          ambientMusic.play();
+          isPlaying = true;
+          
+          // Make the dot glow neon to show it's active
+          magicDot.style.boxShadow = "0 0 20px #00ffff, 0 0 40px #ff00ff";
+          magicDot.style.background = "#fff";
+        } else {
+          ambientMusic.pause();
+          isPlaying = false;
+          // Turn off the intense glow
+          magicDot.style.boxShadow = "0 0 15px rgba(255, 255, 255, 0.8), 0 0 30px rgba(255, 255, 255, 0.5)";
+        }
+      });
+
+      // The function that reads the music and blasts the fluid!
+      function analyzeAudio() {
+        requestAnimationFrame(analyzeAudio);
+        if (isPlaying) {
+          analyser.getByteFrequencyData(dataArray);
+          
+          // Listen to the heavy bass frequencies
+          let bassSum = 0;
+          for (let i = 0; i < 10; i++) {
+            bassSum += dataArray[i];
+          }
+          let bassAvg = bassSum / 10;
+
+          const now = Date.now();
+          // If the bass hits hard enough and 250ms has passed since the last blast
+          if (bassAvg > 215 && now - lastBeatTime > 250) { 
+            const randomX = Math.random() * window.innerWidth;
+            const randomY = Math.random() * window.innerHeight;
+            // Explosive momentum
+            const blastX = (Math.random() - 0.5) * 2000;
+            const blastY = (Math.random() - 0.5) * 2000;
+            
+            // Fire the fluid!
+            webGLFluidEnhanced.splat(randomX, randomY, blastX, blastY);
+            lastBeatTime = now;
+          }
+        }
+      }
+
+      // --- 🌟 THE OTHER UPGRADES 🌟 ---
+
+      // Upgrade 1: Supernova 4-second timer
+      let holdTimer;
+      window.addEventListener('pointerdown', (e) => {
+        // Don't trigger supernova if clicking the magic dot
+        if(e.target === magicDot) return; 
+
+        holdTimer = setTimeout(() => {
+          flashOverlay.style.opacity = '1';
+          webGLFluidEnhanced.splat(e.clientX, e.clientY, 2000, 2000, '#ffffff');
+          webGLFluidEnhanced.splat(e.clientX, e.clientY, -2000, -2000, '#ffffff');
+          setTimeout(() => {
+            flashOverlay.style.opacity = '0';
+          }, 500);
+        }, 4000); 
+      });
+
+      window.addEventListener('pointerup', () => {
+        clearTimeout(holdTimer);
+      });
+
+      // Upgrade 2: Double-Tap Splash Bomb
+      window.addEventListener('dblclick', (e) => {
+        webGLFluidEnhanced.splat(e.clientX, e.clientY, 1500, 0);
+        webGLFluidEnhanced.splat(e.clientX, e.clientY, -1500, 0);
+        webGLFluidEnhanced.splat(e.clientX, e.clientY, 0, 1500);
+        webGLFluidEnhanced.splat(e.clientX, e.clientY, 0, -1500);
+      });
+
+      // Upgrade 3: Mobile Gyroscope Gravity
+      window.addEventListener('deviceorientation', (e) => {
+        const tiltX = e.gamma; 
+        const tiltY = e.beta;  
+        if (Math.abs(tiltX) > 10 || Math.abs(tiltY) > 10) {
+          if (Math.random() > 0.9) { 
+            const randomX = Math.random() * window.innerWidth;
+            const randomY = Math.random() * window.innerHeight;
+            webGLFluidEnhanced.splat(randomX, randomY, tiltX * 15, tiltY * 15);
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
